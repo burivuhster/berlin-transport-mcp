@@ -161,9 +161,19 @@ export default {
 		let response: Response;
 
 		if (url.pathname === "/mcp" || url.pathname.startsWith("/mcp/")) {
-			response = await BerlinTransportMCP.serve("/mcp", {
-				transport: "auto",
-			}).fetch(request, env, ctx);
+			// This server never sends server-initiated messages, so it declines the optional
+			// standalone SSE stream. MCP clients treat 405 here as "no stream available" and
+			// carry on; any other status is an error they surface to the caller.
+			if (request.method === "GET") {
+				response = new Response("Method Not Allowed", {
+					status: 405,
+					headers: { Allow: "POST, DELETE" },
+				});
+			} else {
+				response = await BerlinTransportMCP.serve("/mcp", {
+					transport: "auto",
+				}).fetch(request, env, ctx);
+			}
 		} else if (url.pathname === "/sse" || url.pathname.startsWith("/sse/")) {
 			response = await BerlinTransportMCP.serveSSE("/sse").fetch(request, env, ctx);
 		} else {
